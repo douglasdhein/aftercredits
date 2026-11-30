@@ -5,12 +5,11 @@ using AfterCredits.Api.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace AfterCredits.Api.Controllers;
 
-[ApiController]
 [Authorize]
+[ApiController]
 [Route("api/reviews/{reviewId:int}/likes")]
 public class ReviewLikesController : ControllerBase
 {
@@ -43,10 +42,11 @@ public class ReviewLikesController : ControllerBase
             return Unauthorized();
         }
 
-        var reviewExists = await _context.Reviews
-            .AnyAsync(review => review.Id == reviewId);
+        var review = await _context.Reviews
+            .AsNoTracking()
+            .FirstOrDefaultAsync(review => review.Id == reviewId);
 
-        if (!reviewExists)
+        if (review is null)
         {
             return NotFound(new
             {
@@ -54,13 +54,13 @@ public class ReviewLikesController : ControllerBase
             });
         }
 
-        var likeAlreadyExists = await _context.ReviewLikes
-            .AnyAsync(reviewLike =>
+        var existingLike = await _context.ReviewLikes
+            .FirstOrDefaultAsync(reviewLike =>
                 reviewLike.ReviewId == reviewId &&
                 reviewLike.UserId == userId
             );
 
-        if (!likeAlreadyExists)
+        if (existingLike is null)
         {
             var reviewLike = new ReviewLike
             {
@@ -70,23 +70,23 @@ public class ReviewLikesController : ControllerBase
 
             _context.ReviewLikes.Add(reviewLike);
 
-            try
+            if (review.UserId != userId)
             {
-                await _context.SaveChangesAsync();
+                var notification = new Notification
+                {
+                    RecipientUserId = review.UserId,
+                    ActorUserId = userId,
+                    ReviewId = reviewId,
+                    ReviewCommentId = null,
+                    Type = "like",
+                    IsRead = false,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                _context.Notifications.Add(notification);
             }
-            catch (DbUpdateException exception)
-                when (
-                    exception.InnerException is PostgresException
-                    postgresException &&
-                    postgresException.SqlState ==
-                        PostgresErrorCodes.UniqueViolation &&
-                    postgresException.ConstraintName ==
-                        "IX_ReviewLikes_ReviewId_UserId"
-                )
-            {
-                _context.Entry(reviewLike).State =
-                    EntityState.Detached;
-            }
+
+            await _context.SaveChangesAsync();
         }
 
         var likesCount = await _context.ReviewLikes
@@ -94,14 +94,12 @@ public class ReviewLikesController : ControllerBase
                 reviewLike.ReviewId == reviewId
             );
 
-        var response = new ReviewLikeResponseDto
+        return Ok(new ReviewLikeResponseDto
         {
             ReviewId = reviewId,
             LikesCount = likesCount,
             IsLikedByCurrentUser = true
-        };
-
-        return Ok(response);
+        });
     }
 
     [HttpDelete]
@@ -137,25 +135,41 @@ public class ReviewLikesController : ControllerBase
             });
         }
 
-        await _context.ReviewLikes
-            .Where(reviewLike =>
+        var existingLike = await _context.ReviewLikes
+            .FirstOrDefaultAsync(reviewLike =>
                 reviewLike.ReviewId == reviewId &&
                 reviewLike.UserId == userId
-            )
-            .ExecuteDeleteAsync();
+            );
+
+        if (existingLike is not null)
+        {
+            _context.ReviewLikes.Remove(existingLike);
+
+            var notification = await _context.Notifications
+                .FirstOrDefaultAsync(notification =>
+                    notification.ReviewId == reviewId &&
+                    notification.ActorUserId == userId &&
+                    notification.Type == "like"
+                );
+
+            if (notification is not null)
+            {
+                _context.Notifications.Remove(notification);
+            }
+
+            await _context.SaveChangesAsync();
+        }
 
         var likesCount = await _context.ReviewLikes
             .CountAsync(reviewLike =>
                 reviewLike.ReviewId == reviewId
             );
 
-        var response = new ReviewLikeResponseDto
+        return Ok(new ReviewLikeResponseDto
         {
             ReviewId = reviewId,
             LikesCount = likesCount,
             IsLikedByCurrentUser = false
-        };
-
-        return Ok(response);
+        });
     }
 }

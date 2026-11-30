@@ -22,6 +22,56 @@ namespace AfterCredits.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AfterCredits.Api.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActorUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("RecipientUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ReviewCommentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ReviewId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("ReviewCommentId")
+                        .IsUnique()
+                        .HasFilter("\"ReviewCommentId\" IS NOT NULL");
+
+                    b.HasIndex("RecipientUserId", "CreatedAt");
+
+                    b.HasIndex("RecipientUserId", "IsRead");
+
+                    b.HasIndex("ReviewId", "ActorUserId")
+                        .IsUnique()
+                        .HasFilter("\"Type\" = 'like'");
+
+                    b.ToTable("Notifications");
+                });
+
             modelBuilder.Entity("AfterCredits.Api.Entities.Review", b =>
                 {
                     b.Property<int>("Id")
@@ -157,6 +207,40 @@ namespace AfterCredits.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("AfterCredits.Api.Entities.Notification", b =>
+                {
+                    b.HasOne("AfterCredits.Api.Entities.User", "ActorUser")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AfterCredits.Api.Entities.User", "RecipientUser")
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AfterCredits.Api.Entities.ReviewComment", "ReviewComment")
+                        .WithMany()
+                        .HasForeignKey("ReviewCommentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("AfterCredits.Api.Entities.Review", "Review")
+                        .WithMany()
+                        .HasForeignKey("ReviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ActorUser");
+
+                    b.Navigation("RecipientUser");
+
+                    b.Navigation("Review");
+
+                    b.Navigation("ReviewComment");
                 });
 
             modelBuilder.Entity("AfterCredits.Api.Entities.Review", b =>

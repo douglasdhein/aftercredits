@@ -78,10 +78,11 @@ public class ReviewCommentsController : ControllerBase
             return Unauthorized();
         }
 
-        var reviewExists = await _context.Reviews
-            .AnyAsync(review => review.Id == reviewId);
+        var review = await _context.Reviews
+            .AsNoTracking()
+            .FirstOrDefaultAsync(review => review.Id == reviewId);
 
-        if (!reviewExists)
+        if (review is null)
         {
             return NotFound(new
             {
@@ -97,6 +98,22 @@ public class ReviewCommentsController : ControllerBase
         };
 
         _context.ReviewComments.Add(comment);
+
+        if (review.UserId != userId)
+        {
+            var notification = new Notification
+            {
+                RecipientUserId = review.UserId,
+                ActorUserId = userId,
+                ReviewId = reviewId,
+                ReviewComment = comment,
+                Type = "comment",
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.Notifications.Add(notification);
+        }
 
         await _context.SaveChangesAsync();
 

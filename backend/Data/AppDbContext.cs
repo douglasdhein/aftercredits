@@ -18,6 +18,8 @@ public class AppDbContext : DbContext
 
     public DbSet<ReviewComment> ReviewComments { get; set; }
 
+    public DbSet<Notification> Notifications { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>(entity =>
@@ -95,6 +97,57 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(reviewComment => reviewComment.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.Property(notification => notification.Type)
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.HasOne(notification => notification.RecipientUser)
+                .WithMany()
+                .HasForeignKey(notification => notification.RecipientUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(notification => notification.ActorUser)
+                .WithMany()
+                .HasForeignKey(notification => notification.ActorUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(notification => notification.Review)
+                .WithMany()
+                .HasForeignKey(notification => notification.ReviewId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(notification => notification.ReviewComment)
+                .WithMany()
+                .HasForeignKey(notification => notification.ReviewCommentId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(notification => new
+            {
+                notification.RecipientUserId,
+                notification.IsRead
+            });
+
+            entity.HasIndex(notification => new
+            {
+                notification.RecipientUserId,
+                notification.CreatedAt
+            });
+
+            entity.HasIndex(notification => new
+            {
+                notification.ReviewId,
+                notification.ActorUserId
+            })
+                .IsUnique()
+                .HasFilter("\"Type\" = 'like'");
+
+            entity.HasIndex(notification => notification.ReviewCommentId)
+                .IsUnique()
+                .HasFilter("\"ReviewCommentId\" IS NOT NULL");
         });
     }
 }
