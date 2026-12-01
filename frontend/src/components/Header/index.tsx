@@ -440,6 +440,14 @@ export function Header() {
                 TV Shows
               </Link>
 
+              <Link
+                to="/reviews"
+                className={navLinkClasses}
+                onClick={() => setIsMenuOpen(false)}
+              >
+                Reviews
+              </Link>
+
               <button
                 type="button"
                 onClick={openSearch}
@@ -449,14 +457,6 @@ export function Header() {
 
                 <span>Search</span>
               </button>
-
-              <Link
-                to="/reviews"
-                className={navLinkClasses}
-                onClick={() => setIsMenuOpen(false)}
-              >
-                Reviews
-              </Link>
             </div>
           </nav>
         )}
