@@ -1,4 +1,5 @@
 import {
+  Bell,
   FileX2,
   LogOut,
   Menu,
@@ -8,23 +9,164 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { NotificationsDropdown } from '../NotificationsDropdown';
 import { useAuth } from '../../contexts/AuthContext/useAuth';
 import { searchMovies } from '../../services/movieService';
 import { searchTvShows } from '../../services/tvShowService';
+import { getUnreadNotificationsCount } from '../../services/notificationService';
 import type { Movie } from '../../types/movie';
 import type { TvShow } from '../../types/tvShow';
 
 type Theme = 'dark' | 'light';
 
+const NOTIFICATIONS_POLLING_INTERVAL = 30_000;
+
+interface NotificationsButtonProps {
+  token: string;
+  isOpen: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+}
+
+function NotificationsButton({
+  token,
+  isOpen,
+  onToggle,
+  onClose,
+}: NotificationsButtonProps) {
+  const notificationsRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [requestVersion, setRequestVersion] = useState(0);
+
+  useEffect(() => {
+    let ignore = false;
+
+    getUnreadNotificationsCount(token)
+      .then((data) => {
+        if (!ignore) {
+          setUnreadCount(data.unreadCount);
+        }
+      })
+      .catch(() => {
+        // Keep the last known count if the request fails.
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [token, requestVersion]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setRequestVersion((previousVersion) => previousVersion + 1);
+    }, NOTIFICATIONS_POLLING_INTERVAL);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    function handleClickOutside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !notificationsRef.current?.contains(event.target)
+      ) {
+        onClose();
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onClose();
+        buttonRef.current?.focus();
+      }
+    }
+
+    document.addEventListener('pointerdown', handleClickOutside);
+
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('pointerdown', handleClickOutside);
+
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  function refreshUnreadCount() {
+    setRequestVersion((previousVersion) => previousVersion + 1);
+  }
+
+  function handleToggle() {
+    if (!isOpen) {
+      refreshUnreadCount();
+    }
+
+    onToggle();
+  }
+
+  return (
+    <div ref={notificationsRef} className="relative shrink-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={
+          unreadCount > 0
+            ? `Notifications, ${unreadCount} unread`
+            : 'Notifications'
+        }
+        aria-expanded={isOpen}
+        title="Notifications"
+        onClick={handleToggle}
+        className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+          isOpen
+            ? 'text-(--text-primary)'
+            : 'text-(--text-secondary) hover:text-(--text-primary)'
+        }`}
+      >
+        <Bell className="h-5 w-5" strokeWidth={1.5} />
+
+        {unreadCount > 0 && (
+          <span className="pointer-events-none absolute top-0.5 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D6A640] px-1 text-[10px] leading-none font-semibold text-[#252225]">
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-x-4 top-16 z-50 sm:absolute sm:inset-x-auto sm:top-12 sm:right-0">
+          <NotificationsDropdown
+            token={token}
+            unreadCount={unreadCount}
+            onClose={onClose}
+            onUnreadCountRefresh={refreshUnreadCount}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Header() {
   const { session, isAuthenticated, logout } = useAuth();
+
   const navigate = useNavigate();
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [movieResults, setMovieResults] = useState<Movie[]>([]);
   const [tvShowResults, setTvShowResults] = useState<TvShow[]>([]);
@@ -94,12 +236,14 @@ export function Header() {
   function toggleNavigationMenu() {
     setIsMenuOpen((currentValue) => !currentValue);
     setIsUserMenuOpen(false);
+    setIsNotificationsOpen(false);
   }
 
   function openSearch() {
     setIsSearchOpen(true);
     setIsMenuOpen(false);
     setIsUserMenuOpen(false);
+    setIsNotificationsOpen(false);
   }
 
   function closeSearch() {
@@ -128,11 +272,26 @@ export function Header() {
   function toggleUserMenu() {
     setIsUserMenuOpen((currentValue) => !currentValue);
     setIsMenuOpen(false);
+    setIsNotificationsOpen(false);
+  }
+
+  function toggleNotifications() {
+    setIsNotificationsOpen((currentValue) => !currentValue);
+
+    setIsUserMenuOpen(false);
+    setIsMenuOpen(false);
+  }
+
+  function closeNotifications() {
+    setIsNotificationsOpen(false);
   }
 
   function handleLogout() {
     logout();
+
     setIsUserMenuOpen(false);
+    setIsNotificationsOpen(false);
+    setIsMenuOpen(false);
 
     navigate('/', {
       replace: true,
@@ -178,6 +337,7 @@ export function Header() {
               className="hidden cursor-pointer items-center gap-2 px-2 py-2 text-sm font-medium text-(--text-secondary) transition-colors hover:text-(--text-primary) md:flex"
             >
               <Search className="h-5 w-5" strokeWidth={1.5} />
+
               <span>Search</span>
             </button>
 
@@ -197,6 +357,16 @@ export function Header() {
                 <Moon className="h-5 w-5" strokeWidth={1.5} />
               )}
             </button>
+
+            {isAuthenticated && session?.token && (
+              <NotificationsButton
+                key={session.token}
+                token={session.token}
+                isOpen={isNotificationsOpen}
+                onToggle={toggleNotifications}
+                onClose={closeNotifications}
+              />
+            )}
 
             {isAuthenticated ? (
               <button
@@ -276,6 +446,7 @@ export function Header() {
                 className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left font-medium text-(--text-secondary) transition-colors hover:text-(--text-primary)"
               >
                 <Search className="h-5 w-5" strokeWidth={1.5} />
+
                 <span>Search</span>
               </button>
 
