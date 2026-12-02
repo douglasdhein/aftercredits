@@ -5,6 +5,7 @@ import {
   Menu,
   Moon,
   Search,
+  Settings,
   Sun,
   UserRound,
   X,
@@ -160,6 +161,7 @@ export function Header() {
   const { session, isAuthenticated, logout } = useAuth();
 
   const navigate = useNavigate();
+  const userMenuRef = useRef<HTMLDivElement>(null);
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -188,6 +190,27 @@ export function Header() {
 
     localStorage.setItem('aftercredits-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (!isUserMenuOpen) {
+      return;
+    }
+
+    function handleClickOutside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !userMenuRef.current?.contains(event.target)
+      ) {
+        setIsUserMenuOpen(false);
+      }
+    }
+
+    document.addEventListener('pointerdown', handleClickOutside);
+
+    return () => {
+      document.removeEventListener('pointerdown', handleClickOutside);
+    };
+  }, [isUserMenuOpen]);
 
   useEffect(() => {
     const query = searchQuery.trim();
@@ -369,15 +392,55 @@ export function Header() {
             )}
 
             {isAuthenticated ? (
-              <button
-                type="button"
-                aria-label="Open user menu"
-                aria-expanded={isUserMenuOpen}
-                onClick={toggleUserMenu}
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-(--text-secondary) transition-colors hover:text-(--text-primary)"
-              >
-                <UserRound className="h-5 w-5" strokeWidth={1.5} />
-              </button>
+              <div ref={userMenuRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  aria-label="Open user menu"
+                  aria-expanded={isUserMenuOpen}
+                  onClick={toggleUserMenu}
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-(--text-secondary) transition-colors hover:text-(--text-primary)"
+                >
+                  <UserRound className="h-5 w-5" strokeWidth={1.5} />
+                </button>
+
+                {session && isUserMenuOpen && (
+                  <div className="absolute top-12 right-0 w-64 rounded-xl border border-(--border) bg-(--surface) p-3 shadow-xl">
+                    <div className="border-b border-(--border) px-2 pb-3">
+                      <p className="truncate text-sm font-medium text-(--text-primary)">
+                        {session.name}
+                      </p>
+
+                      <Link
+                        to="/profile"
+                        onClick={() => setIsUserMenuOpen(false)}
+                        className="mt-1 block text-xs text-(--text-secondary) transition-colors hover:text-(--text-primary)"
+                      >
+                        My profile
+                      </Link>
+                    </div>
+
+                    <div className="mt-2 flex flex-col gap-1">
+                      <button
+                        type="button"
+                        aria-disabled="true"
+                        className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-(--text-secondary) transition-colors hover:bg-(--surface-hover) hover:text-(--text-primary)"
+                      >
+                        <Settings className="h-4 w-4" strokeWidth={1.5} />
+                        Settings
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-(--text-secondary) transition-colors hover:bg-(--surface-hover) hover:text-(--text-primary)"
+                      >
+                        <LogOut className="h-4 w-4" strokeWidth={1.5} />
+                        Logout
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
               <Link
                 to="/login"
@@ -386,29 +449,6 @@ export function Header() {
               >
                 <UserRound className="h-5 w-5" strokeWidth={1.5} />
               </Link>
-            )}
-
-            {isAuthenticated && session && isUserMenuOpen && (
-              <div className="absolute top-12 right-0 w-64 rounded-xl border border-(--border) bg-(--surface) p-3 shadow-xl">
-                <div className="border-b border-(--border) px-2 pb-3">
-                  <p className="truncate text-sm font-medium text-(--text-primary)">
-                    {session.name}
-                  </p>
-
-                  <p className="mt-1 truncate text-xs text-(--text-secondary)">
-                    {session.email}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="mt-2 flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-(--text-secondary) transition-colors hover:bg-(--surface-hover) hover:text-(--text-primary)"
-                >
-                  <LogOut className="h-4 w-4" strokeWidth={1.5} />
-                  Logout
-                </button>
-              </div>
             )}
           </div>
         </div>

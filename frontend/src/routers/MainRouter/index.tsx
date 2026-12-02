@@ -3,6 +3,7 @@ import { Home } from '../../pages/Home';
 import { Login } from '../../pages/Login';
 import { MovieDetails } from '../../pages/MovieDetails';
 import { Movies } from '../../pages/Movies';
+import { Profile } from '../../pages/Profile';
 import { Register } from '../../pages/Register';
 import { ReviewDetails } from '../../pages/ReviewDetails';
 import { Reviews } from '../../pages/Reviews';
@@ -23,6 +24,7 @@ export function MainRouter() {
       <Route path="/search" element={<Search />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/profile" element={<Profile />} />
     </Routes>
   );
 }
