@@ -1,4 +1,5 @@
-﻿using AfterCredits.Api.Entities;
+﻿
+using AfterCredits.Api.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace AfterCredits.Api.Data;
@@ -19,6 +20,10 @@ public class AppDbContext : DbContext
     public DbSet<ReviewComment> ReviewComments { get; set; }
 
     public DbSet<Notification> Notifications { get; set; }
+
+    public DbSet<Favorite> Favorites { get; set; }
+
+    public DbSet<WatchlistItem> WatchlistItems { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -148,6 +153,46 @@ public class AppDbContext : DbContext
             entity.HasIndex(notification => notification.ReviewCommentId)
                 .IsUnique()
                 .HasFilter("\"ReviewCommentId\" IS NOT NULL");
+        });
+
+        modelBuilder.Entity<Favorite>(entity =>
+        {
+            entity.Property(favorite => favorite.MediaType)
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.HasOne(favorite => favorite.User)
+                .WithMany()
+                .HasForeignKey(favorite => favorite.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(favorite => new
+            {
+                favorite.UserId,
+                favorite.MediaId,
+                favorite.MediaType
+            })
+                .IsUnique();
+        });
+
+        modelBuilder.Entity<WatchlistItem>(entity =>
+        {
+            entity.Property(watchlistItem => watchlistItem.MediaType)
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.HasOne(watchlistItem => watchlistItem.User)
+                .WithMany()
+                .HasForeignKey(watchlistItem => watchlistItem.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(watchlistItem => new
+            {
+                watchlistItem.UserId,
+                watchlistItem.MediaId,
+                watchlistItem.MediaType
+            })
+                .IsUnique();
         });
     }
 }
